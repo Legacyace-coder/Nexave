@@ -1,0 +1,47 @@
+{
+  "currency": "₦",
+  "goals": [
+    {
+      "id": "emergency-fund",
+      "name": "Emergency Fund",
+      "target": 1000000,
+      "deadline": "2026-12-31",
+      "deposits": [
+        { "id": "d1", "amount": 150000, "note": "Starting fund", "date": "2026-01-10" },
+        { "id": "d2", "amount": 100000, "note": "January savings", "date": "2026-01-28" },
+        { "id": "d3", "amount": 120000, "note": "February savings", "date": "2026-02-18" },
+        { "id": "d4", "amount": 100000, "note": "March savings", "date": "2026-03-12" }
+      ]
+    },
+    {
+      "id": "new-laptop",
+      "name": "New Laptop",
+      "target": 850000,
+      "deadline": "2026-09-30",
+      "deposits": [
+        { "id": "d5", "amount": 250000, "note": "First deposit", "date": "2026-02-05" },
+        { "id": "d6", "amount": 180000, "note": "Side project payment", "date": "2026-03-21" },
+        { "id": "d7", "amount": 120000, "note": "April savings", "date": "2026-04-15" }
+      ]
+    },
+    {
+      "id": "vacation",
+      "name": "Holiday Trip",
+      "target": 450000,
+      "deadline": "2026-11-15",
+      "deposits": [
+        { "id": "d8", "amount": 200000, "note": "Trip fund", "date": "2026-04-02" },
+        { "id": "d9", "amount": 150000, "note": "Extra savings", "date": "2026-05-07" }
+      ]
+    },
+    {
+      "id": "phone",
+      "name": "New Phone",
+      "target": 300000,
+      "deadline": "2026-08-01",
+      "deposits": [
+        { "id": "d10", "amount": 300000, "note": "Goal completed", "date": "2026-05-22" }
+      ]
+    }
+  ]
+}
