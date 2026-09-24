@@ -4,7 +4,9 @@ import { projectInvestment } from "../utils/investmentProjection";
 import InvestmentSuitability from "./InvestmentSuitability";
 import InvestmentRecommendations from "./InvestmentRecommendations";
 import { getInvestmentSuitability, saveInvestmentSuitability } from "../api/investmentSuitability";
-import { Modal } from "../main.jsx";
+import { Modal } from "./Modal";
+import { buildInvestmentGuidance, buildPersonalPlan } from "../utils/financialIntelligence.js";
+import { isSupabaseConfigured } from "../lib/supabase";
 
 const money = value =>
   `₦${new Intl.NumberFormat("en-NG", {
@@ -677,6 +679,14 @@ export default function SmartInvestment({
     let mounted = true;
 
     async function loadSuitability() {
+      if (!isSupabaseConfigured) {
+        if (mounted) {
+          setSuitabilityLoading(false);
+        }
+
+        return;
+      }
+
       try {
         setSuitabilityLoading(true);
         setSuitabilityError("");
@@ -724,6 +734,16 @@ export default function SmartInvestment({
   const suitability = useMemo(
     () => getFinancialSuitability(goals, totalSavings),
     [goals, totalSavings]
+  );
+
+  const personalPlan = useMemo(
+    () => buildPersonalPlan(goals, totalSavings),
+    [goals, totalSavings]
+  );
+
+  const investmentGuidance = useMemo(
+    () => buildInvestmentGuidance(personalPlan),
+    [personalPlan]
   );
 
   const goalCommitted = useMemo(() => {
@@ -774,6 +794,11 @@ export default function SmartInvestment({
     suitabilityAssessment?.risk_profile ||
     suitabilityAssessment?.riskProfile ||
     null;
+
+  const savedSuitabilityRisk =
+    suitabilityAssessment?.riskProfile ||
+    suitabilityAssessment?.risk_profile ||
+    "moderate";
 
   const suitabilityRiskRank = {
     "very-conservative": 1,
@@ -1107,6 +1132,33 @@ export default function SmartInvestment({
         </div>
       </div>
 
+      <div className="smart-investment-plan-context">
+        <div className="smart-investment-plan-context-header">
+          <div>
+            <p className="kicker">PLAN ALIGNMENT</p>
+            <h3>{investmentGuidance.primaryFocus}</h3>
+          </div>
+          <span>{money(personalPlan.total)} allocated</span>
+        </div>
+
+        <p>{investmentGuidance.summary}</p>
+
+        <div className="smart-investment-plan-buckets">
+          <div>
+            <small>SAFETY</small>
+            <strong>{money(personalPlan.buckets.safety)}</strong>
+          </div>
+          <div>
+            <small>FLEXIBILITY</small>
+            <strong>{money(personalPlan.buckets.flexibility)}</strong>
+          </div>
+          <div>
+            <small>GROWTH</small>
+            <strong>{money(personalPlan.buckets.growth)}</strong>
+          </div>
+        </div>
+      </div>
+
       <div className="smart-investment-assessment">
         <div className="smart-investment-assessment-top">
           <div>
@@ -1266,7 +1318,7 @@ export default function SmartInvestment({
 
           <p>
             {suitabilityAssessment
-              ? `Current profile: ${suitabilityAssessment.riskProfile}. Score ${suitabilityAssessment.score}/100.`
+              ? `Current profile: ${savedSuitabilityRisk}. Score ${suitabilityAssessment.score || 0}/100.`
               : "Answer a few questions about your finances, experience, goals and tolerance for investment losses."}
           </p>
         </div>
@@ -1291,6 +1343,12 @@ export default function SmartInvestment({
             goals={goals}
             totalSavings={totalSavings}
             onComplete={async result => {
+            if (!isSupabaseConfigured) {
+              setSuitabilityAssessment(result);
+              setShowSuitability(false);
+              return;
+            }
+
             try {
               setSuitabilitySaving(true);
               setSuitabilityError("");

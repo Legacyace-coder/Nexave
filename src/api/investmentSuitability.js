@@ -1,6 +1,7 @@
-import { supabase } from "../lib/supabase";
+import { ensureSupabaseClient } from "../lib/supabase";
 
 export async function getInvestmentSuitability() {
+  const supabase = ensureSupabaseClient();
   const {
     data: { user },
     error: authError,
@@ -38,6 +39,8 @@ export async function getInvestmentSuitability() {
 }
 
 export async function saveInvestmentSuitability(assessment) {
+  const supabase = ensureSupabaseClient();
+
   if (!assessment) {
     throw new Error("Suitability assessment is required.");
   }
@@ -229,6 +232,8 @@ export async function saveInvestmentSuitability(assessment) {
 }
 
 export async function deleteInvestmentSuitability() {
+  const supabase = ensureSupabaseClient();
+
   const {
     data: { user },
     error: authError,

@@ -1,28 +1,9 @@
 import SmartInvestment from "./components/SmartInvestment";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-
-window.addEventListener("error", event => {
-  document.body.innerHTML = `
-    <pre style="padding:20px;white-space:pre-wrap;font-family:monospace;color:#b00020">
-Nexave Runtime Error:
-
-${event.error?.stack || event.message}
-    </pre>
-  `;
-});
-
-window.addEventListener("unhandledrejection", event => {
-  document.body.innerHTML = `
-    <pre style="padding:20px;white-space:pre-wrap;font-family:monospace;color:#b00020">
-Nexave Promise Error:
-
-${event.reason?.stack || event.reason}
-    </pre>
-  `;
-});
 import { createRoot } from "react-dom/client";
+import { Modal } from "./components/Modal";
 import "./styles.css";
-import { supabase } from "./lib/supabase";
+import { ensureSupabaseClient, isSupabaseConfigured } from "./lib/supabase";
 import {
   getRecurringPlan,
   createRecurringPlan,
@@ -58,11 +39,75 @@ import {
   getGoalScenarios,
   simulateGoal
 } from "./utils/intelligence";
+import {
+  buildFinancialSummary,
+  buildGoalForecast,
+  buildInvestmentGuidance,
+  buildPersonalPlan,
+  getGoalProgress,
+  getNextGoalMilestone,
+  normalizeGoalsCollection,
+} from "./utils/financialIntelligence.js";
 
 const money = (value, currency = "₦") =>
   `${currency}${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 }).format(Math.round(value || 0))}`;
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
+const LOCAL_GOALS_KEY = "savewise-goals";
+const LOCAL_PROFILE_IMAGE_KEY = "nexave-profile-image";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isRemoteGoalId(id) {
+  return UUID_PATTERN.test(String(id || ""));
+}
+
+function calculateTransactionBalance(transactions = []) {
+  return (Array.isArray(transactions) ? transactions : []).reduce(
+    (sum, transaction) => {
+      const amount = Number(transaction.amount || 0);
+      return sum + (transaction.type === "deposit" ? amount : -amount);
+    },
+    0
+  );
+}
+
+function readStoredGoals() {
+  try {
+    const saved = localStorage.getItem(LOCAL_GOALS_KEY);
+    if (!saved) return null;
+
+    const parsed = JSON.parse(saved);
+    return normalizeGoalsCollection(Array.isArray(parsed) ? parsed : []);
+  } catch (error) {
+    console.error("Failed to read saved Nexave data:", error);
+    return null;
+  }
+}
+
+function persistGoals(goals) {
+  try {
+    localStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(goals));
+  } catch (error) {
+    console.error("Failed to persist Nexave data:", error);
+  }
+}
+
+function readStoredProfileImage() {
+  try {
+    return localStorage.getItem(LOCAL_PROFILE_IMAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function persistProfileImage(image) {
+  try {
+    if (image) localStorage.setItem(LOCAL_PROFILE_IMAGE_KEY, image);
+    else localStorage.removeItem(LOCAL_PROFILE_IMAGE_KEY);
+  } catch (error) {
+    console.error("Failed to persist profile image:", error);
+  }
+}
 
 const SEED_GOALS = [
   { id:"emergency-fund", name:"Emergency Fund", target:1000000, deadline:"2026-12-31", deposits:[
@@ -82,33 +127,7 @@ const SEED_GOALS = [
 ];
 
 function loadInitial() {
-  try {
-    const saved = localStorage.getItem("savewise-goals");
-
-    if (saved) {
-      const goals = JSON.parse(saved);
-
-      return goals.map(goal => ({
-        ...goal,
-        transactions: Array.isArray(goal.transactions)
-          ? goal.transactions
-          : (goal.deposits || []).map(deposit => ({
-              ...deposit,
-              type: "deposit"
-            }))
-      }));
-    }
-  } catch (error) {
-    console.error("Failed to load Nexave data:", error);
-  }
-
-  return SEED_GOALS.map(goal => ({
-    ...goal,
-    transactions: (goal.deposits || []).map(deposit => ({
-      ...deposit,
-      type: "deposit"
-    }))
-  }));
+  return readStoredGoals() || normalizeGoalsCollection(SEED_GOALS);
 }
 
 function getSavingsStreak(goals) {
@@ -155,46 +174,6 @@ function getSavingsStreak(goals) {
   return streak;
 }
 
-
-function getNextMilestone(goal) {
-  const saved = totalSaved(goal);
-  const target = Number(goal.target);
-
-  const milestones = [25, 50, 75, 100];
-
-  for (const percentage of milestones) {
-    const amount = target * (percentage / 100);
-
-    if (saved < amount) {
-      return {
-        percentage,
-        amount,
-        remaining: amount - saved
-      };
-    }
-  }
-
-  return {
-    percentage: 100,
-    amount: target,
-    remaining: 0
-  };
-}
-
-function progress(goal) {
-  const target = Number(goal.target) || 0;
-  if (target <= 0) return 0;
-
-  const saved = totalSaved(goal);
-
-  return Math.min(
-    100,
-    Math.max(
-      0,
-      Math.round((saved / target) * 100)
-    )
-  );
-}
 
 function formatDate(date) {
   if (!date) return "No deadline";
@@ -283,16 +262,133 @@ function NexaveLoader() {
   );
 }
 
+function ProfileEditPage({ initialName, initialImage, email, onBack, onSave }) {
+  const [name, setName] = useState(initialName || "");
+  const [image, setImage] = useState(initialImage || "");
+  const [error, setError] = useState("");
+
+  function submit(event) {
+    event.preventDefault();
+    const nextName = name.trim();
+
+    if (nextName.length < 2) {
+      setError("Enter a name with at least 2 characters.");
+      return;
+    }
+
+    onSave({ name: nextName, image });
+  }
+
+  function handleImageChange(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Choose an image file.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Choose an image smaller than 2 MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImage(String(reader.result || ""));
+      setError("");
+    };
+    reader.onerror = () => setError("Unable to read that image.");
+    reader.readAsDataURL(file);
+  }
+
+  return (
+    <section className="profile-edit-page" aria-labelledby="profile-edit-title">
+      <button type="button" className="back-btn" onClick={onBack}>
+        ← Back to profile
+      </button>
+
+      <div className="profile-edit-header">
+        <p className="kicker">ACCOUNT SETTINGS</p>
+        <h1 id="profile-edit-title">Edit your profile</h1>
+        <p className="subcopy">Keep your account details current across Nexave.</p>
+      </div>
+
+      <form className="profile-edit-form card" onSubmit={submit}>
+        <div className="profile-edit-image-control">
+          {image ? (
+            <img className="profile-edit-avatar" src={image} alt="Profile preview" />
+          ) : (
+            <div className="profile-edit-avatar">{(name.trim() || "N").charAt(0).toUpperCase()}</div>
+          )}
+          <label className="profile-image-picker">
+            <span>Change photo</span>
+            <input type="file" accept="image/*" onChange={handleImageChange} />
+          </label>
+          {image && (
+            <button type="button" className="profile-image-remove" onClick={() => setImage("")}>Remove photo</button>
+          )}
+        </div>
+
+        <label className="field">
+          <span>Display name</span>
+          <input
+            autoFocus
+            type="text"
+            value={name}
+            onChange={event => {
+              setName(event.target.value);
+              setError("");
+            }}
+            placeholder="Your name"
+            autoComplete="name"
+            aria-invalid={Boolean(error)}
+          />
+          {error && <small className="field-error">{error}</small>}
+        </label>
+
+        <label className="field">
+          <span>Email address</span>
+          <input type="email" value={email} readOnly aria-readonly="true" />
+          <small className="field-help">Your sign-in email is managed by Supabase.</small>
+        </label>
+
+        <div className="profile-edit-actions">
+          <button type="button" className="secondary-btn" onClick={onBack}>
+            Cancel
+          </button>
+          <button type="submit" className="primary-btn">
+            Save changes
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 function App() {
   const [appLoading, setAppLoading] = useState(true);
   const [authUser, setAuthUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     let mounted = true;
 
     async function restoreSession() {
-      const { data, error } = await supabase.auth.getSession();
+      let client;
+
+      try {
+        client = ensureSupabaseClient();
+      } catch {
+        if (mounted) {
+          setAuthUser(null);
+          setAuthLoading(false);
+        }
+        return;
+      }
+
+      const { data, error } = await client.auth.getSession();
 
       if (!mounted) return;
 
@@ -308,16 +404,29 @@ function App() {
 
     restoreSession();
 
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthUser(session?.user || null);
+    let subscription = null;
+
+    try {
+      const client = ensureSupabaseClient();
+      const result = client.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          setPasswordRecovery(true);
+        }
+
+        setAuthUser(session?.user || null);
+        setAuthLoading(false);
+      });
+      subscription = result.data.subscription;
+    } catch {
+      setAuthUser(null);
       setAuthLoading(false);
-    });
+    }
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      if (subscription) {
+        subscription.unsubscribe();
+      }
     };
   }, []);
 
@@ -332,7 +441,7 @@ function App() {
 
  
 
-  const [goals, setGoals] = useState([]);
+  const [goals, setGoals] = useState(() => loadInitial());
   const [goalsLoading, setGoalsLoading] = useState(false);
   const [recommendedPlan, setRecommendedPlan] = useState(null);
   const [view, setView] = useState({ page: "dashboard", goalId: null });
@@ -340,6 +449,8 @@ function App() {
   const [sort, setSort] = useState("deadline");
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState("");
+  const [profileName, setProfileName] = useState("Nexave User");
+  const [profileImage, setProfileImage] = useState(() => readStoredProfileImage());
   const [theme, setTheme] = useState(() => {
   return localStorage.getItem("savewise-theme") || "light";
 });
@@ -350,7 +461,7 @@ function App() {
 
   useEffect(() => {
     if (!authUser) {
-      setGoals([]);
+      setGoals(loadInitial());
       return;
     }
 
@@ -368,17 +479,7 @@ function App() {
           (data.goals || []).map(async goal => {
             const transactionData = await getApiTransactions(goal.id);
 
-            const transactions = (transactionData.transactions || []).map(
-              transaction => ({
-                id: transaction.id,
-                amount: Number(transaction.amount),
-                note: transaction.note || "",
-                date: transaction.transaction_date
-                  ? transaction.transaction_date.slice(0, 10)
-                  : todayISO(),
-                type: transaction.type
-              })
-            );
+            const transactions = transactionData.transactions || [];
 
             const deposits = transactions
               .filter(transaction => transaction.type === "deposit")
@@ -398,19 +499,29 @@ function App() {
                 : null,
               deposits,
               transactions,
-              balance: Number(goal.balance || 0)
+              balance: transactions.reduce(
+                (sum, transaction) =>
+                  sum + (transaction.type === "deposit"
+                    ? transaction.amount
+                    : -transaction.amount),
+                0
+              )
             };
           })
         );
 
         if (cancelled) return;
 
-        setGoals(apiGoals);
+        const normalizedGoals = normalizeGoalsCollection(apiGoals.length ? apiGoals : loadInitial());
+        setGoals(normalizedGoals);
+        persistGoals(normalizedGoals);
       } catch (error) {
         if (!cancelled) {
           console.error("Load goals:", error);
           setToast(error.message || "Failed to load your goals.");
-          setGoals([]);
+          const fallbackGoals = loadInitial();
+          setGoals(fallbackGoals);
+          persistGoals(fallbackGoals);
         }
       } finally {
         if (!cancelled) {
@@ -428,7 +539,7 @@ function App() {
 
   async function handleSignOut() {
     try {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await ensureSupabaseClient().auth.signOut();
 
       if (error) {
         throw error;
@@ -444,18 +555,25 @@ function App() {
   useEffect(() => {
     const activeTheme = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = activeTheme;
-    localStorage.setItem("savewise-theme", activeTheme);
+
+    try {
+      localStorage.setItem("savewise-theme", activeTheme);
+    } catch (error) {
+      console.error("Failed to persist theme:", error);
+    }
   }, [theme]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadRecurringPlans() {
-      if (!goals.length) return;
+      const remoteGoals = goals.filter(goal => isRemoteGoalId(goal.id));
+
+      if (!remoteGoals.length || !isSupabaseConfigured) return;
 
       try {
         const results = await Promise.all(
-          goals.map(async goal => {
+          remoteGoals.map(async goal => {
             try {
               const data = await getRecurringPlan(goal.id);
 
@@ -502,17 +620,13 @@ function App() {
 
             const plan = result.plan;
 
+            if (!plan) {
+              return goal;
+            }
+
             return {
               ...goal,
-              recurringPlan: {
-                id: plan.id,
-                amount: Number(plan.amount),
-                frequency: plan.frequency,
-                startDate: plan.start_date
-                  ? plan.start_date.slice(0, 10)
-                  : null,
-                status: plan.status
-              }
+              recurringPlan: plan
             };
           })
         );
@@ -528,7 +642,9 @@ function App() {
     };
   }, [goals.length]);
   useEffect(() => {
-    if (goals.length) localStorage.setItem("savewise-goals", JSON.stringify(goals));
+    if (goals.length) {
+      persistGoals(goals);
+    }
   }, [goals]);
 
   useEffect(() => {
@@ -542,54 +658,29 @@ function App() {
   // The frontend only displays the active schedule here.
 
 
-  const totalSavings = goals.reduce((sum, g) => sum + totalSaved(g), 0);
-  const activeGoals = goals.filter(g => !isComplete(g)).length;
-  const completedGoals = goals.filter(isComplete).length;
-const allDeposits = goals
-  .flatMap(goal => goal.deposits || [])
-  .sort((a, b) => new Date(a.date) - new Date(b.date));
+  const financialSummary = buildFinancialSummary(goals);
 
-const totalDepositCount = allDeposits.length;
+  const totalSavings = financialSummary.totalSaved;
+  const activeGoals = financialSummary.activeGoals;
+  const completedGoals = financialSummary.completedGoals;
+  const onTrackGoals = financialSummary.onTrackGoals;
+  const atRiskGoals = financialSummary.atRiskGoals;
+  const behindGoals = financialSummary.behindGoals;
+  const weeklySavingsRate = financialSummary.weeklySavingsRate;
+  const weeklyRequiredRate = financialSummary.weeklyRequiredRate;
 
-const averageDeposit =
-  totalDepositCount > 0
-    ? totalSavings / totalDepositCount
-    : 0;
+  const allDeposits = goals
+    .flatMap(goal => goal.deposits || [])
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
 
-const activeGoalData = goals
-  .filter(g => !isComplete(g))
-  .map(getGoalIntelligence);
+  const totalDepositCount = allDeposits.length;
 
-const weeklySavingsRate =
-  activeGoalData.length > 0
-    ? activeGoalData.reduce(
-        (sum, goal) => sum + goal.velocity,
-        0
-      )
-    : 0;
+  const averageDeposit =
+    totalDepositCount > 0
+      ? totalSavings / totalDepositCount
+      : 0;
 
-const weeklyRequiredRate =
-  activeGoalData.length > 0
-    ? activeGoalData.reduce(
-        (sum, goal) => sum + goal.required,
-        0
-      )
-    : 0;
-
-const onTrackGoals =
-  activeGoalData.filter(
-    g => g.health.status === "on-track"
-  ).length;
-
-const atRiskGoals =
-  activeGoalData.filter(
-    g => g.health.status === "at-risk"
-  ).length;
-
-const behindGoals =
-  activeGoalData.filter(
-    g => g.health.status === "behind"
-  ).length;
+  const activeGoalData = financialSummary.goalInsights.map(({ intelligence }) => intelligence);
 
   const visibleGoals = useMemo(() => {
     let result = [...goals];
@@ -599,7 +690,7 @@ const behindGoals =
 
     result.sort((a, b) => {
       if (sort === "deadline") return (a.deadline || "9999") .localeCompare(b.deadline || "9999");
-      if (sort === "progress") return progress(b) - progress(a);
+      if (sort === "progress") return getGoalProgress(b) - getGoalProgress(a);
       if (sort === "amount") return totalSaved(b) - totalSaved(a);
       if (sort === "alphabetical") return a.name.localeCompare(b.name);
       return 0;
@@ -735,20 +826,25 @@ const behindGoals =
       };
 
       setGoals(prev =>
-        prev.map(g =>
-          g.id === data.goalId
-            ? {
-                ...g,
-                transactions: [
-                  ...(g.transactions || []),
-                  normalizedTransaction
-                ],
-                balance:
-                  Number(g.balance || 0) -
-                  normalizedTransaction.amount
-              }
-            : g
-        )
+        prev.map(g => {
+          if (g.id !== data.goalId) {
+            return g;
+          }
+
+          const nextTransactions = [
+            ...(g.transactions || []),
+            normalizedTransaction
+          ];
+
+          return {
+            ...g,
+            transactions: nextTransactions,
+            deposits: nextTransactions.filter(
+              transaction => transaction.type === "deposit"
+            ),
+            balance: calculateTransactionBalance(nextTransactions)
+          };
+        })
       );
 
       setModal(null);
@@ -797,23 +893,18 @@ const behindGoals =
         }));
 
       setGoals(prev =>
-        prev.map(g =>
-          g.id === data.goalId
-            ? {
-                ...g,
-                transactions,
-                deposits,
-                balance: transactions.reduce(
-                  (balance, transaction) =>
-                    balance +
-                    (transaction.type === "deposit"
-                      ? transaction.amount
-                      : -transaction.amount),
-                  0
-                )
-              }
-            : g
-        )
+        prev.map(g => {
+          if (g.id !== data.goalId) {
+            return g;
+          }
+
+          return {
+            ...g,
+            transactions,
+            deposits,
+            balance: calculateTransactionBalance(transactions)
+          };
+        })
       );
 
       setModal(null);
@@ -834,22 +925,14 @@ const behindGoals =
         status: "active"
       });
 
-      const plan = result.plan;
+      const plan = normalizeRecurringPlan(result.plan);
 
       setGoals(prev =>
         prev.map(g =>
           g.id === data.goalId
             ? {
                 ...g,
-                recurringPlan: {
-                  id: plan.id,
-                  amount: Number(plan.amount),
-                  frequency: plan.frequency,
-                  startDate: plan.start_date
-                    ? plan.start_date.slice(0, 10)
-                    : null,
-                  status: plan.status
-                }
+                recurringPlan: plan
               }
             : g
         )
@@ -875,17 +958,14 @@ const behindGoals =
         goal.recurringPlan.id
       );
 
-      const plan = result.plan;
+      const plan = normalizeRecurringPlan(result.plan);
 
       setGoals(prev =>
         prev.map(g =>
           g.id === goalId
             ? {
                 ...g,
-                recurringPlan: {
-                  ...g.recurringPlan,
-                  status: plan.status
-                }
+                recurringPlan: plan || g.recurringPlan
               }
             : g
         )
@@ -910,15 +990,27 @@ const behindGoals =
     return <NexaveLoader />;
   }
 
+  if (passwordRecovery) {
+    return (
+      <PasswordRecovery
+        onComplete={() => setPasswordRecovery(false)}
+      />
+    );
+  }
+
   if (!authUser) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <AuthScreen
+        onAuthenticated={handleAuthenticated}
+      />
+    );
   }
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <button className="brand" onClick={() => setView({ page: "dashboard", goalId: null })} aria-label="Nexave home">
-          <span className="brand-mark">S</span>
+          <span className="brand-mark"><img src="/nexave-icon.png" alt="Nexave" /></span>
           <span>Nexave</span>
         </button>
     
@@ -926,21 +1018,24 @@ const behindGoals =
 
         <nav className="top-actions" aria-label="Primary">
           <button
-            className="desktop-nav-link"
+            className={`desktop-nav-link ${view.page === "dashboard" ? "active" : ""}`}
+            aria-current={view.page === "dashboard" ? "page" : undefined}
             onClick={() => setView({ page: "dashboard", goalId: null })}
           >
             Home
           </button>
 
           <button
-            className="desktop-nav-link"
+            className={`desktop-nav-link ${view.page === "goals" ? "active" : ""}`}
+            aria-current={view.page === "goals" ? "page" : undefined}
             onClick={() => setView({ page: "goals", goalId: null })}
           >
             Goals
           </button>
 
           <button
-            className="desktop-nav-link"
+            className={`desktop-nav-link ${view.page === "activity" ? "active" : ""}`}
+            aria-current={view.page === "activity" ? "page" : undefined}
             onClick={() => setView({ page: "activity", goalId: null })}
           >
             Activity
@@ -970,13 +1065,19 @@ const behindGoals =
   aria-label="Open your profile"
   title="Profile"
 >
-👤  
+        {profileImage ? (
+          <img src={profileImage} alt="Profile" />
+        ) : (
+          profileName.charAt(0).toUpperCase()
+        )}
 </button>
         </nav>
       </header>
 
       <main className="container">
 
+        {view.page === "dashboard" && (
+          <>
         <section className="dashboard-hero" aria-label="Dashboard introduction">
   <div className="dashboard-hero-copy">
     <p className="kicker">YOUR SAVINGS JOURNEY</p>
@@ -997,18 +1098,7 @@ const behindGoals =
 
       <button
         className="secondary-btn"
-        onClick={() => {
-          const goal = goals.find(g => !isComplete(g));
-
-          if (goal) {
-            setModal({
-              type: "deposit",
-              goalId: goal.id
-            });
-          } else {
-            setModal({ type: "goal" });
-          }
-        }}
+        onClick={() => setModal({ type: "select-deposit-goal" })}
       >
         Add money
       </button>
@@ -1024,75 +1114,8 @@ const behindGoals =
   </div>
 </section>
 
-        <section className="quick-actions" aria-label="Quick actions">
-
-          <button
-            className="quick-action"
-            onClick={() => setModal({ type: "goal" })}
-          >
-            <span className="quick-action-icon blue">◎</span>
-            <span>
-              <strong>New goal</strong>
-              <small>Create a target</small>
-            </span>
-          </button>
-
-          <button
-            className="quick-action"
-            onClick={() => {
-              const goal = goals.find(g => !isComplete(g));
-
-              if (goal) {
-                setModal({
-                  type: "deposit",
-                  goalId: goal.id
-                });
-              } else {
-                setModal({ type: "goal" });
-              }
-            }}
-          >
-            <span className="quick-action-icon green">+</span>
-            <span>
-              <strong>Add money</strong>
-              <small>Record savings</small>
-            </span>
-          </button>
-
-          <button
-            className="quick-action"
-            onClick={() => {
-              const goal = goals.find(g => !isComplete(g));
-
-              if (goal) {
-                setModal({
-                  type: "recurring",
-                  goalId: goal.id
-                });
-              } else {
-                setToast("Create an active goal first.");
-              }
-            }}
-          >
-            <span className="quick-action-icon purple">↻</span>
-            <span>
-              <strong>Recurring</strong>
-              <small>Automate savings</small>
-            </span>
-          </button>
-
-          <button
-            className="quick-action"
-            onClick={() => setView({ page: "goals", goalId: null })}
-          >
-            <span className="quick-action-icon gold">▣</span>
-            <span>
-              <strong>My goals</strong>
-              <small>View all targets</small>
-            </span>
-          </button>
-
-        </section>
+          </>
+        )}
 
         {view.page === "dashboard" && (
           <>
@@ -1160,16 +1183,6 @@ const behindGoals =
               </div>
             </section>
 
-            <section className="chart-card" aria-labelledby="chart-title">
-              <div className="section-heading">
-                <div>
-                  <p className="kicker">SAVING ACTIVITY</p>
-                  <h2 id="chart-title">Monthly deposits</h2>
-                </div>
-                <span className="muted">Last 6 months</span>
-              </div>
-              <BarChart months={months} />
-            </section>
 <SavingsIntelligence
   goals={goals}
   totalSavings={totalSavings}
@@ -1187,11 +1200,21 @@ const behindGoals =
   }}
 />
 
-<SmartInvestment
-  goals={goals}
-  totalSavings={totalSavings}
-  activeGoals={activeGoals}
-/>
+            <details className="dashboard-more-tools">
+              <summary>More planning tools</summary>
+              <div className="dashboard-more-tools-body">
+                <PersonalFinancialPlan
+                  goals={goals}
+                  totalSavings={totalSavings}
+                />
+
+                <SmartInvestment
+                  goals={goals}
+                  totalSavings={totalSavings}
+                  activeGoals={activeGoals}
+                />
+              </div>
+            </details>
 
           </>
         )}
@@ -1303,6 +1326,22 @@ const behindGoals =
           </section>
         )}
 
+        {view.page === "profile-edit" && (
+          <ProfileEditPage
+            initialName={profileName}
+            initialImage={profileImage}
+            email={authUser?.email || ""}
+            onBack={() => setView({ page: "profile", goalId: null })}
+            onSave={({ name, image }) => {
+              setProfileName(name);
+              setProfileImage(image);
+              persistProfileImage(image);
+              setView({ page: "profile", goalId: null });
+              setToast("Profile updated.");
+            }}
+          />
+        )}
+
         {view.page === "profile" && (
           <section className="profile-page">
 
@@ -1361,13 +1400,17 @@ const behindGoals =
 
             <section className="profile-identity card">
               <div className="profile-avatar-wrap">
-                <div className="profile-avatar-large">L</div>
+                {profileImage ? (
+                  <img className="profile-avatar-large profile-avatar-image" src={profileImage} alt={`${profileName} profile`} />
+                ) : (
+                  <div className="profile-avatar-large">{profileName.charAt(0).toUpperCase()}</div>
+                )}
                 <span className="profile-online-dot" aria-label="Account active"></span>
               </div>
 
               <div className="profile-identity-copy">
                 <span className="profile-account-label">PERSONAL ACCOUNT</span>
-                <strong>Nexave User</strong>
+                <strong>{profileName}</strong>
                 <span className="profile-account-status">
                   <i></i>
                   Saving journey active
@@ -1377,7 +1420,7 @@ const behindGoals =
               <button
                 type="button"
                 className="profile-edit-btn"
-                onClick={() => setToast("Profile editing coming soon.")}
+                onClick={() => setView({ page: "profile-edit", goalId: null })}
               >
                 <span>✎</span>
                 Edit
@@ -1491,8 +1534,9 @@ const behindGoals =
                   type="button"
                   className="profile-menu-item"
                   onClick={() => {
-                    const data = localStorage.getItem("savewise-goals") || "[]";
-                    navigator.clipboard?.writeText(data);
+                    const data = readStoredGoals() || [];
+                    const payload = JSON.stringify(data, null, 2);
+                    navigator.clipboard?.writeText(payload);
                     setToast("Nexave data copied to clipboard.");
                   }}
                 >
@@ -1624,18 +1668,7 @@ const behindGoals =
 
         <button
           className="nav-add-button"
-          onClick={() => {
-            const goal = goals.find(g => !isComplete(g));
-
-            if (goal) {
-              setModal({
-                type: "deposit",
-                goalId: goal.id
-              });
-            } else {
-              setModal({ type: "goal" });
-            }
-          }}
+          onClick={() => setModal({ type: "select-deposit-goal" })}
         >
           <span>＋</span>
         </button>
@@ -1663,6 +1696,14 @@ const behindGoals =
       {modal?.type === "goal" && <GoalModal onClose={() => setModal(null)} onSubmit={addGoal} />}
       {modal?.type === "edit" && <GoalModal initial={modal.goal} onClose={() => setModal(null)} onSubmit={editGoal} />}
       {modal?.type === "deposit" && <DepositModal goal={goals.find(g => g.id === modal.goalId)} onClose={() => setModal(null)} onSubmit={addDeposit} />}
+      {modal?.type === "select-deposit-goal" && (
+        <DepositGoalPicker
+          goals={goals}
+          onClose={() => setModal(null)}
+          onSelect={goalId => setModal({ type: "deposit", goalId })}
+          onCreateGoal={() => setModal({ type: "goal" })}
+        />
+      )}
       {modal?.type === "withdrawal" && <WithdrawalModal goal={goals.find(g => g.id === modal.goalId)} onClose={() => setModal(null)} onSubmit={addWithdrawal} />}
       {modal?.type === "recurring" && (
         <RecurringDepositModal
@@ -1824,12 +1865,13 @@ function BarChart({ months }) {
 }
 
 function GoalCard({ goal, onOpen, onDeposit, onEdit, onDelete }) {
-  const saved = totalSaved(goal);
-const pct = progress(goal);
-const complete = isComplete(goal);
+  const forecast = buildGoalForecast(goal);
+  const saved = forecast.saved;
+  const pct = forecast.progress;
+  const complete = forecast.assessment.completed;
 
-const intelligence = getGoalIntelligence(goal);
-const milestone = getNextMilestone(goal);
+  const intelligence = forecast;
+  const milestone = getNextGoalMilestone(goal);
 
   return (
     <article className={`goal-card ${complete ? "complete" : ""}`}>
@@ -1895,10 +1937,11 @@ function GoalDetails({
   onEdit,
   onDelete
 }) {
-  const saved = totalSaved(goal);
-  const pct = progress(goal);
-  const remaining = Math.max(0, goal.target - saved);
-  const complete = isComplete(goal);
+  const forecast = buildGoalForecast(goal);
+  const saved = forecast.saved;
+  const pct = forecast.progress;
+  const remaining = forecast.remaining;
+  const complete = forecast.assessment.completed;
 
   const transactions = getTransactions(goal);
   const withdrawals = getWithdrawals(goal);
@@ -2239,6 +2282,55 @@ function EmptyState({ onCreate, completed }) {
   );
 }
 
+function DepositGoalPicker({ goals = [], onClose, onSelect, onCreateGoal }) {
+  const activeGoals = goals.filter(goal => !isComplete(goal));
+
+  return (
+    <Modal title="Choose a goal" onClose={onClose}>
+      <div className="deposit-goal-picker">
+        <p className="muted">Which goal should receive this contribution?</p>
+
+        {activeGoals.length > 0 ? (
+          <div className="deposit-goal-options">
+            {activeGoals.map(goal => {
+              const saved = totalSaved(goal);
+              const target = Number(goal.target || 0);
+              const percentage = target > 0 ? Math.round((saved / target) * 100) : 0;
+
+              return (
+                <button
+                  type="button"
+                  className="deposit-goal-option"
+                  key={goal.id}
+                  onClick={() => onSelect(goal.id)}
+                >
+                  <span className="deposit-goal-option-icon">◎</span>
+                  <span className="deposit-goal-option-copy">
+                    <strong>{goal.name}</strong>
+                    <small>{money(saved)} of {money(target)} · {percentage}% saved</small>
+                  </span>
+                  <span className="profile-chevron">›</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty-history">Create an active goal before adding money.</div>
+        )}
+
+        <div className="modal-actions">
+          <button type="button" className="secondary-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="primary-btn" onClick={onCreateGoal}>
+            Create a goal
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function Field({ label, error, children }) {
   return (
     <label className="field">
@@ -2409,31 +2501,6 @@ function DepositModal({ goal, onClose, onSubmit }) {
         </div>
       </form>
     </Modal>
-  );
-}
-
-export function Modal({ title, onClose, children }) {
-  useEffect(() => {
-    const close = e => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", close);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", close);
-      document.body.style.overflow = previous;
-    };
-  }, [onClose]);
-
-  return (
-    <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div className="modal-header">
-          <h2 id="modal-title">{title}</h2>
-          <button className="icon-btn close-btn" onClick={onClose} aria-label="Close dialog">×</button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -2677,13 +2744,13 @@ function SavingsIntelligence({ goals, totalSavings, streak, onUseRecommendedPlan
               <span
                 className="progress-fill"
                 style={{
-                  width: `${progress(nextMilestone.goal)}%`
+                  width: `${getGoalProgress(nextMilestone.goal)}%`
                 }}
               />
             </div>
 
             <small>
-              {progress(nextMilestone.goal)}%
+              {getGoalProgress(nextMilestone.goal)}%
             </small>
           </div>
         </div>
@@ -2711,6 +2778,76 @@ function SavingsIntelligence({ goals, totalSavings, streak, onUseRecommendedPlan
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+function PersonalFinancialPlan({ goals, totalSavings }) {
+  const plan = buildPersonalPlan(goals, totalSavings);
+  const guidance = buildInvestmentGuidance(plan);
+  const bucketMeta = {
+    safety: { label: "Safety", tone: "blue" },
+    flexibility: { label: "Flexibility", tone: "gold" },
+    growth: { label: "Growth", tone: "green" }
+  };
+
+  const total = plan.total || 0;
+
+  return (
+    <section className="intelligence" aria-labelledby="plan-title">
+      <div className="intelligence-header">
+        <div>
+          <p className="kicker">PERSONAL FINANCIAL PLAN</p>
+          <h2 id="plan-title">How your money is allocated</h2>
+          <p className="muted">
+            Safety protects near-term commitments, flexibility keeps medium-term options open, and growth is reserved for longer-term surplus.
+          </p>
+        </div>
+
+        <div className="intelligence-badge">◎ Plan</div>
+      </div>
+
+      <div className="intelligence-grid">
+        {Object.entries(plan.buckets).map(([key, value]) => {
+          const percentage = total > 0 ? (value / total) * 100 : 0;
+          const meta = bucketMeta[key] || { label: key, tone: "blue" };
+
+          return (
+            <article key={key} className="intel-card">
+              <div className={`intel-icon ${meta.tone}`}>{key === "safety" ? "◎" : key === "flexibility" ? "▣" : "↗"}</div>
+              <div>
+                <p className="intel-label">{meta.label.toUpperCase()}</p>
+                <strong>
+                  {money(value)}
+                  <span> ({Math.round(percentage)}%)</span>
+                </strong>
+                <p>
+                  {key === "safety"
+                    ? "Cash and near-term protection"
+                    : key === "flexibility"
+                      ? "Shorter-term optionality"
+                      : "Longer-term surplus growth"}
+                </p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="smart-recommendation">
+        <div className="smart-recommendation-content">
+          <p className="intel-label">PLAN SUMMARY</p>
+          <h3>{guidance.primaryFocus}</h3>
+          <p>
+            {guidance.summary}
+          </p>
+          <ul className="plan-guidance-list">
+            {guidance.actions.slice(0, 3).map((action, index) => (
+              <li key={index}>{action}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }
@@ -3084,6 +3221,109 @@ function GoalScenarioPlanner({ goal }) {
 
 createRoot(document.getElementById("root")).render(<App />);
 
+function PasswordRecovery({ onComplete }) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+
+    if (password.length < 8) {
+      setError("Your password must be at least 8 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const { error: updateError } = await ensureSupabaseClient().auth.updateUser({
+        password,
+      });
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      setMessage("Your password has been updated. You can continue to Nexave.");
+      setPassword("");
+      setConfirmPassword("");
+
+      window.setTimeout(() => {
+        onComplete();
+      }, 900);
+    } catch (err) {
+      setError(
+        err instanceof TypeError && err.message === "Failed to fetch"
+          ? "Unable to reach Supabase. Check your connection and try again."
+          : err.message || "Unable to update your password."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-screen nexave-auth-theme">
+      <section className="auth-card">
+        <div className="auth-top">
+          <div className="auth-logo">
+            <img src="/nexave-icon.png" alt="Nexave" />
+          </div>
+        </div>
+
+        <div className="auth-heading">
+          <p className="auth-eyebrow">ACCOUNT RECOVERY</p>
+          <h1>Choose a new password</h1>
+          <p>Set a fresh password to get back to your savings goals.</p>
+        </div>
+
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        {message && <div className="auth-success" role="status">{message}</div>}
+
+        <form onSubmit={handleSubmit} className="nexave-auth-form">
+          <label className="nexave-field">
+            <span>NEW PASSWORD</span>
+            <input
+              type="password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+          </label>
+
+          <label className="nexave-field">
+            <span>CONFIRM PASSWORD</span>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={event => setConfirmPassword(event.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+          </label>
+
+          <button type="submit" className="nexave-primary" disabled={busy || Boolean(message)}>
+            {busy ? "Updating password..." : "Update password"}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
 function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
@@ -3095,6 +3335,8 @@ function AuthScreen({ onAuthenticated }) {
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [error, setError] = useState("");
 
   async function handleSubmit(event) {
@@ -3110,8 +3352,10 @@ function AuthScreen({ onAuthenticated }) {
       let data;
       let authError;
 
+      const client = ensureSupabaseClient();
+
       if (mode === "signup") {
-        const result = await supabase.auth.signUp({
+        const result = await client.auth.signUp({
           email: email.trim(),
           password,
           options: {
@@ -3124,7 +3368,7 @@ function AuthScreen({ onAuthenticated }) {
         data = result.data;
         authError = result.error;
       } else {
-        const result = await supabase.auth.signInWithPassword({
+        const result = await client.auth.signInWithPassword({
           email: email.trim(),
           password
         });
@@ -3145,9 +3389,45 @@ function AuthScreen({ onAuthenticated }) {
 
       onAuthenticated(data.user);
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setError(
+        err instanceof TypeError && err.message === "Failed to fetch"
+          ? "Unable to reach Supabase. Check VITE_SUPABASE_URL in .env.local, then restart the Vite server."
+          : err.message || "Something went wrong."
+      );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handlePasswordReset() {
+    setError("");
+
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+
+    setResetBusy(true);
+
+    try {
+      const { error: resetError } = await ensureSupabaseClient().auth.resetPasswordForEmail(
+        email.trim(),
+        { redirectTo: window.location.origin }
+      );
+
+      if (resetError) {
+        throw resetError;
+      }
+
+      setResetSent(true);
+    } catch (err) {
+      setError(
+        err instanceof TypeError && err.message === "Failed to fetch"
+          ? "Unable to reach Supabase. Check VITE_SUPABASE_URL in .env.local, then restart the Vite server."
+          : err.message || "Unable to send the recovery email."
+      );
+    } finally {
+      setResetBusy(false);
     }
   }
 
@@ -3156,7 +3436,7 @@ function AuthScreen({ onAuthenticated }) {
     setGoogleBusy(true);
 
     try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      const { error: oauthError } = await ensureSupabaseClient().auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: window.location.origin
@@ -3167,7 +3447,11 @@ function AuthScreen({ onAuthenticated }) {
         throw new Error(oauthError.message);
       }
     } catch (err) {
-      setError(err.message || "Google sign-in failed.");
+      setError(
+        err instanceof TypeError && err.message === "Failed to fetch"
+          ? "Unable to reach Supabase. Check VITE_SUPABASE_URL in .env.local, then restart the Vite server."
+          : err.message || "Google sign-in failed."
+      );
       setGoogleBusy(false);
     }
   }
@@ -3217,6 +3501,12 @@ function AuthScreen({ onAuthenticated }) {
           </div>
         )}
 
+        {resetSent && (
+          <div className="auth-success" role="status">
+            Check your inbox for a password recovery link.
+          </div>
+        )}
+
         <div className="auth-tabs">
           <button
             type="button"
@@ -3245,7 +3535,7 @@ function AuthScreen({ onAuthenticated }) {
                 type="text"
                 value={name}
                 onChange={event => setName(event.target.value)}
-                placeholder="Legacy Nnatu"
+                placeholder="Full Name"
                 autoComplete="name"
                 required
               />
@@ -3344,11 +3634,10 @@ function AuthScreen({ onAuthenticated }) {
               <button
                 type="button"
                 className="nexave-forgot"
-                onClick={() =>
-                  setError("Password recovery will be connected next.")
-                }
+                onClick={handlePasswordReset}
+                disabled={resetBusy}
               >
-                Forgot password?
+                {resetBusy ? "Sending..." : "Forgot password?"}
               </button>
             </div>
           )}

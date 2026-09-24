@@ -17,6 +17,9 @@
 
   --nexave-green: #159463;
   --nexave-green-bright: #1FAE73;
+  --nexave-purple: #8057C7;
+  --nexave-gold: #B17A18;
+  --nexave-soft: #F3F1EB;
 
   --nexave-danger: #C7492F;
   --nexave-danger-bg: rgba(199, 73, 47, 0.10);
@@ -42,6 +45,9 @@ html[data-theme="dark"] {
 
   --nexave-green: #159463;
   --nexave-green-bright: #33C787;
+  --nexave-purple: #B79BE8;
+  --nexave-gold: #D9AE55;
+  --nexave-soft: #1B2843;
 
   --nexave-loader-bg: #030F27;
   --nexave-loader-text: #F4F2EC;
@@ -316,8 +322,8 @@ body {
 
   cursor: pointer;
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 
   transition:
     background 0.18s ease,
@@ -359,6 +365,17 @@ body {
   font-family: "DM Sans", sans-serif;
   font-size: 0.8rem;
   line-height: 1.4;
+}
+
+.nexave-auth-theme .auth-success {
+  margin: 18px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(21, 148, 99, 0.24);
+  border-radius: 10px;
+  background: rgba(21, 148, 99, 0.09);
+  color: var(--nexave-green);
+  font-size: 0.78rem;
+  line-height: 1.45;
 }
 
 /* =========================================================
@@ -429,8 +446,8 @@ body {
 
   outline: none;
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 
   transition:
     border-color 0.18s ease,
@@ -491,8 +508,8 @@ body {
 
   cursor: pointer;
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 }
 
 .nexave-auth-theme .nexave-password button:hover {
@@ -604,8 +621,8 @@ body {
 
   cursor: pointer;
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 }
 
 .nexave-auth-theme .nexave-forgot:hover {
@@ -651,8 +668,8 @@ body {
   box-shadow:
     0 10px 24px -8px rgba(21, 148, 99, 0.45);
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 
   transition:
     transform 0.18s ease,
@@ -745,8 +762,8 @@ body {
 
   cursor: pointer;
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 
   transition:
     border-color 0.18s ease,
@@ -807,8 +824,8 @@ body {
 
   cursor: pointer;
 
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
 }
 
 .nexave-auth-theme .nexave-auth-footer button:hover {
@@ -942,7 +959,7 @@ body {
 
   border-radius: 3px;
 
-  background: rgba(18, 24, 43, 0.10);
+  background: var(--nexave-green);
 
   animation:
     nexave-loader-pulse 1.4s ease-in-out infinite;
@@ -1149,6 +1166,24 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
   color: var(--nexave-text);
 }
 
+.app-shell .container {
+  position: relative;
+}
+
+.app-shell .container::before {
+  position: absolute;
+  top: 10px;
+  right: -80px;
+  z-index: -1;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: rgba(21, 148, 99, 0.055);
+  content: "";
+  filter: blur(2px);
+  pointer-events: none;
+}
+
 .topbar {
   position: sticky;
   top: 0;
@@ -1171,8 +1206,8 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
 
   border-bottom: 1px solid var(--nexave-line);
 
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
 .brand {
@@ -1182,7 +1217,7 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
 
   color: var(--nexave-text);
   text-decoration: none;
-
+  background: var(--nexave-bg);
   font-family: "Plus Jakarta Sans", sans-serif;
   font-weight: 800;
 }
@@ -1190,27 +1225,39 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
 .brand-mark {
   width: 38px;
   height: 38px;
+  aspect-ratio: 1;
+  overflow: hidden;
 
   display: grid;
   place-items: center;
 
   border-radius: 11px;
 
-  background: linear-gradient(
-    145deg,
-    var(--nexave-green-bright),
-    var(--nexave-green)
-  );
+  background: var(--nexave-bg);
 
-  color: #fff;
+  color: #fffefe;
 
-  box-shadow:
-    0 9px 22px -10px rgba(21, 148, 99, 0.55);
+  box-shadow: none;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  border-radius: inherit;
+  background: transparent;
+}
+
+html[data-theme="dark"] .brand-mark {
+  background: transparent;
+  box-shadow: none;
 }
 
 .brand span {
   font-size: 1rem;
   letter-spacing: -0.02em;
+  background: transparent;
 }
 
 .top-actions {
@@ -1277,6 +1324,20 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
 
   font-family: "Plus Jakarta Sans", sans-serif;
   font-weight: 700;
+}
+
+.avatar img {
+  width: 38px;
+  height: 38px;
+  display: block;
+  border-radius: inherit;
+  object-fit: contain;
+  background: transparent;
+}
+
+.avatar:has(img) {
+  background: transparent;
+  border-color: transparent;
 }
 
 /* =========================================================
@@ -1521,6 +1582,16 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
   background: var(--nexave-surface-alt);
 }
 
+.quick-action:focus-visible,
+.primary-btn:focus-visible,
+.secondary-btn:focus-visible,
+.desktop-nav-link:focus-visible,
+.theme-toggle:focus-visible,
+.avatar:focus-visible {
+  outline: 3px solid rgba(21, 148, 99, 0.28);
+  outline-offset: 3px;
+}
+
 .quick-action-icon,
 .financial-mini-icon,
 .profile-menu-icon,
@@ -1604,6 +1675,7 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
   border-radius: 20px;
 
   background: var(--nexave-surface);
+  box-shadow: 0 16px 36px -32px rgba(18, 24, 43, 0.45);
 }
 
 .financial-overview-heading {
@@ -1751,6 +1823,65 @@ html[data-theme="dark"] #savewise-loader .nexave-loader-pct {
   border-radius: 20px;
 
   background: var(--nexave-surface);
+  box-shadow: 0 16px 36px -32px rgba(18, 24, 43, 0.45);
+}
+
+.dashboard-more-tools {
+  margin-top: 20px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 16px;
+  background: var(--nexave-surface);
+  overflow: hidden;
+}
+
+.dashboard-more-tools summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 18px;
+  color: var(--nexave-text);
+  cursor: pointer;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: .86rem;
+  font-weight: 800;
+  list-style: none;
+}
+
+.dashboard-more-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-more-tools summary::after {
+  color: var(--nexave-muted);
+  content: "+";
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.dashboard-more-tools[open] summary {
+  border-bottom: 1px solid var(--nexave-line);
+}
+
+.dashboard-more-tools[open] summary::after {
+  content: "-";
+}
+
+.dashboard-more-tools summary:hover {
+  background: var(--nexave-surface-alt);
+}
+
+.dashboard-more-tools summary:focus-visible {
+  outline: 2px solid var(--nexave-green-bright);
+  outline-offset: -2px;
+}
+
+.dashboard-more-tools-body {
+  padding: 0 18px 18px;
+}
+
+.dashboard-more-tools-body > :first-child {
+  margin-top: 18px;
 }
 
 .chart {
@@ -2648,8 +2779,8 @@ html[data-theme="dark"] .yellow {
     box-shadow:
       0 18px 40px -22px rgba(0, 0, 0, .45);
 
-    backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
   }
 }
 
@@ -2726,6 +2857,263 @@ html[data-theme="dark"] .yellow {
   outline-offset: 2px;
 }
 
+.app-shell button:disabled,
+.app-shell input:disabled,
+.app-shell select:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+.app-shell input,
+.app-shell select,
+.app-shell textarea {
+  font: inherit;
+}
+
+.app-shell h1,
+.app-shell h2,
+.app-shell h3,
+.app-shell h4,
+.app-shell p {
+  overflow-wrap: anywhere;
+}
+
+.smart-investment-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.smart-investment-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 14px;
+  background: var(--nexave-soft);
+}
+
+.smart-investment-balance span,
+.smart-investment-balance small {
+  color: var(--nexave-muted);
+  font-size: .7rem;
+}
+
+.smart-investment-balance strong {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.2rem;
+}
+
+.smart-investment-assessment,
+.investment-readiness,
+.smart-investment-profile-action,
+.investment-action-plan,
+.investment-reasoning,
+.investment-projection,
+.investment-match {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 16px;
+  background: var(--nexave-soft);
+}
+
+.smart-investment-assessment-top,
+.investment-readiness-header,
+.investment-action-plan-header,
+.smart-investment-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.smart-investment-assessment h3,
+.investment-readiness h3,
+.investment-action-plan h3,
+.smart-investment-section-heading h3 {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.suitability-stats,
+.investment-horizon-summary,
+.allocation-intelligence,
+.investment-plan-grid,
+.investment-projection-results,
+.investment-projection-summary,
+.investment-planner-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.suitability-stats > div,
+.investment-horizon-summary > div,
+.allocation-intelligence > div,
+.investment-plan-grid > div,
+.investment-projection-result,
+.investment-planner-results > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 11px;
+  background: var(--nexave-surface);
+}
+
+.suitability-stats small,
+.investment-horizon-summary small,
+.allocation-intelligence span,
+.investment-plan-grid small,
+.investment-projection-result small,
+.investment-planner-results small {
+  color: var(--nexave-muted);
+  font-size: .6rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+}
+
+.suitability-stats strong,
+.investment-horizon-summary strong,
+.allocation-intelligence strong,
+.investment-plan-grid strong,
+.investment-projection-result strong,
+.investment-planner-results strong {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: .95rem;
+}
+
+.smart-investment-profile-action,
+.investment-action-plan-header {
+  background: var(--nexave-surface);
+}
+
+.smart-investment-profile-action,
+.investment-action-plan-header,
+.investment-reasoning-toggle {
+  align-items: center;
+}
+
+.smart-investment-profile-action p,
+.investment-action-plan p,
+.investment-reasoning p,
+.investment-projection p,
+.investment-match p {
+  color: var(--nexave-muted);
+  font-size: .75rem;
+  line-height: 1.55;
+}
+
+.smart-investment-risk,
+.investment-planner-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.smart-investment-risk button,
+.investment-action-plan-button,
+.investment-reasoning-toggle {
+  border: 1px solid var(--nexave-line);
+  border-radius: 11px;
+  background: var(--nexave-surface);
+  color: var(--nexave-text);
+  cursor: pointer;
+}
+
+.smart-investment-risk button {
+  min-height: 68px;
+  padding: 12px;
+  text-align: left;
+}
+
+.smart-investment-risk button.active {
+  border-color: var(--nexave-green);
+  background: rgba(21, 148, 99, .09);
+}
+
+.risk-choice-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.smart-investment-risk small,
+.smart-investment-risk .risk-selected {
+  display: block;
+  margin-top: 5px;
+  color: var(--nexave-muted);
+  font-size: .66rem;
+}
+
+.investment-action-plan-button {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.investment-reasoning-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 14px;
+  text-align: left;
+}
+
+.investment-reasoning-toggle small,
+.investment-reasoning-toggle strong {
+  display: block;
+}
+
+.investment-reasoning-toggle small {
+  margin-top: 3px;
+  color: var(--nexave-muted);
+  font-size: .68rem;
+}
+
+.investment-reasoning-body,
+.investment-action-plan-body {
+  margin-top: 14px;
+}
+
+.reasoning-item,
+.investment-plan-steps > div,
+.investment-plan-review,
+.investment-plan-disclaimer,
+.investment-planner-note,
+.investment-projection-note,
+.smart-investment-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 0;
+  color: var(--nexave-muted);
+  font-size: .72rem;
+  line-height: 1.5;
+}
+
+.reasoning-item > span,
+.investment-plan-steps > div > span {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(21, 148, 99, .11);
+  color: var(--nexave-green);
+  font-weight: 800;
+}
+
 
 
 /* =========================================================
@@ -2789,6 +3177,76 @@ html[data-theme="dark"] .yellow {
   color:var(--nexave-muted);
   font-size:.78rem;
   line-height:1.55;
+}
+
+.smart-investment-plan-context {
+  margin:18px 0;
+  padding:18px;
+  border:1px solid var(--nexave-line);
+  border-radius:14px;
+  background:var(--nexave-soft);
+}
+
+.smart-investment-plan-context-header {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+}
+
+.smart-investment-plan-context h3 {
+  margin:2px 0 0;
+  font-size:1rem;
+  text-transform:capitalize;
+}
+
+.smart-investment-plan-context-header > span {
+  color:var(--nexave-muted);
+  font-size:.72rem;
+  font-weight:700;
+  white-space:nowrap;
+}
+
+.smart-investment-plan-context > p {
+  max-width:700px;
+  margin:10px 0 16px;
+  color:var(--nexave-muted);
+  font-size:.8rem;
+  line-height:1.55;
+}
+
+.smart-investment-plan-buckets {
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0, 1fr));
+  gap:10px;
+}
+
+.smart-investment-plan-buckets > div {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:10px 12px;
+  border-left:3px solid var(--nexave-purple);
+  background:var(--nexave-surface);
+}
+
+.smart-investment-plan-buckets > div:nth-child(2) {
+  border-left-color:var(--nexave-gold);
+}
+
+.smart-investment-plan-buckets > div:nth-child(3) {
+  border-left-color:var(--nexave-green);
+}
+
+.smart-investment-plan-buckets small {
+  color:var(--nexave-muted);
+  font-size:.62rem;
+  font-weight:800;
+  letter-spacing:.08em;
+}
+
+.smart-investment-plan-buckets strong {
+  font-size:.95rem;
 }
 
 .investment-badge,
@@ -3135,6 +3593,22 @@ html[data-theme="dark"] .yellow {
   .container{width:min(100% - 28px,680px)}
   .investment-grid,.recommendation-grid,.investment-options,.suitability-grid,
   .suitability-fields,.assessment-fields,.profile-fields{grid-template-columns:1fr}
+  .smart-investment-overview,
+  .suitability-stats,
+  .investment-horizon-summary,
+  .allocation-intelligence,
+  .investment-plan-grid,
+  .investment-projection-results,
+  .investment-projection-summary,
+  .investment-planner-controls,
+  .investment-planner-results{grid-template-columns:1fr}
+  .smart-investment-assessment-top,
+  .investment-readiness-header,
+  .investment-action-plan-header,
+  .smart-investment-section-heading{flex-direction:column}
+  .smart-investment-plan-buckets{grid-template-columns:1fr}
+  .smart-investment-plan-context-header{flex-direction:column;gap:8px}
+  .smart-investment-plan-context-header > span{white-space:normal}
   .suitability-field.full,.assessment-field.full,.profile-field.full{grid-column:auto}
   .smart-investment-card,.investment-card,.suitability-card,.suitability-panel,.recommendations-panel{padding:18px}
   .smart-investment-header,.investment-header,.suitability-header,.recommendations-header{flex-direction:column}
@@ -3332,6 +3806,634 @@ html[data-theme="dark"] .yellow {
 .smart-investment-scenario-icon { color: inherit; }
 
 .smart-investment-section-heading { color: inherit; }
+
+/* =========================================================
+   SHARED APP CONTROLS AND FEEDBACK
+   ========================================================= */
+
+.app-shell {
+  font-family: "DM Sans", sans-serif;
+}
+
+.app-shell h1,
+.app-shell h2,
+.app-shell h3,
+.app-shell h4,
+.app-shell strong,
+.app-shell button,
+.app-shell input,
+.app-shell select,
+.app-shell textarea {
+  color: var(--nexave-text);
+}
+
+.app-shell button {
+  border: 0;
+  font-family: "DM Sans", sans-serif;
+}
+
+.app-shell .ghost-btn,
+.app-shell .theme-toggle,
+.app-shell .profile-edit-btn,
+.app-shell .back-btn,
+.app-shell .small-btn,
+.app-shell .danger-btn,
+.app-shell .icon-btn {
+  border: 1px solid var(--nexave-line);
+  background: var(--nexave-surface);
+  color: var(--nexave-text);
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.app-shell .ghost-btn,
+.app-shell .profile-edit-btn,
+.app-shell .danger-btn {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+.app-shell .ghost-btn:hover,
+.app-shell .theme-toggle:hover,
+.app-shell .profile-edit-btn:hover,
+.app-shell .back-btn:hover,
+.app-shell .small-btn:hover,
+.app-shell .danger-btn:hover,
+.app-shell .icon-btn:hover {
+  border-color: rgba(21, 148, 99, .4);
+  background: var(--nexave-surface-alt);
+  transform: translateY(-1px);
+}
+
+.app-shell .theme-toggle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 1rem;
+}
+
+.app-shell .avatar {
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease;
+}
+
+.app-shell .avatar:hover {
+  border-color: var(--nexave-green);
+  transform: translateY(-1px);
+}
+
+.app-shell .card,
+.app-shell .modal,
+.app-shell .activity-card,
+.app-shell .goal-card,
+.app-shell .details-page,
+.app-shell .profile-danger {
+  border: 1px solid var(--nexave-line);
+  border-radius: 18px;
+  background: var(--nexave-surface);
+  box-shadow: 0 14px 32px -30px rgba(18, 24, 43, .5);
+}
+
+.app-shell .field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 0 15px;
+}
+
+.app-shell .field > label,
+.app-shell .field > span,
+.app-shell .field-label {
+  color: var(--nexave-muted);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.app-shell .field input,
+.app-shell .field select,
+.app-shell .field textarea,
+.app-shell .money-input,
+.app-shell .simulator-input input,
+.app-shell .filters select {
+  min-height: 44px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 11px;
+  background: var(--nexave-surface-alt);
+  color: var(--nexave-text);
+  font-size: .82rem;
+  outline: 0;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+
+.app-shell .field input,
+.app-shell .field select,
+.app-shell .field textarea,
+.app-shell .simulator-input input,
+.app-shell .filters select {
+  width: 100%;
+  padding: 0 12px;
+}
+
+.app-shell .field textarea {
+  min-height: 88px;
+  padding-top: 11px;
+  resize: vertical;
+}
+
+.app-shell .field input::placeholder,
+.app-shell .field textarea::placeholder,
+.app-shell .simulator-input input::placeholder {
+  color: var(--nexave-placeholder);
+}
+
+.app-shell .field input:focus,
+.app-shell .field select:focus,
+.app-shell .field textarea:focus,
+.app-shell .money-input:focus-within,
+.app-shell .simulator-input input:focus,
+.app-shell .filters select:focus {
+  border-color: var(--nexave-green);
+  background: var(--nexave-surface);
+  box-shadow: 0 0 0 3px rgba(21, 148, 99, .12);
+}
+
+.app-shell .money-input {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding-left: 12px;
+}
+
+.app-shell .money-input > span {
+  color: var(--nexave-muted);
+  font-weight: 800;
+}
+
+.app-shell .money-input input {
+  min-height: 42px;
+  flex: 1;
+  padding: 0 12px 0 7px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--nexave-text);
+}
+
+.app-shell .field-error {
+  color: var(--nexave-danger);
+  font-size: .7rem;
+  line-height: 1.4;
+}
+
+.app-shell .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(18, 24, 43, .48);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.app-shell .modal {
+  width: min(100%, 520px);
+  max-height: min(720px, calc(100vh - 40px));
+  overflow: auto;
+  padding: 22px;
+}
+
+.app-shell .modal-header,
+.app-shell .modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-shell .modal-header {
+  margin-bottom: 20px;
+}
+
+.app-shell .modal-header h2 {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.1rem;
+}
+
+.app-shell .icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 1rem;
+}
+
+.app-shell .icon-btn.danger,
+.app-shell .danger-btn {
+  color: var(--nexave-danger);
+}
+
+.app-shell .modal-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.app-shell .deposit-goal-picker > .muted {
+  margin: 0 0 14px;
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+.app-shell .deposit-goal-options {
+  display: grid;
+  gap: 8px;
+}
+
+.app-shell .deposit-goal-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 62px;
+  padding: 10px 12px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 12px;
+  background: var(--nexave-surface-alt);
+  color: var(--nexave-text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .18s ease, background-color .18s ease, transform .18s ease;
+}
+
+.app-shell .deposit-goal-option:hover {
+  border-color: rgba(21, 148, 99, .45);
+  background: var(--nexave-surface);
+  transform: translateY(-1px);
+}
+
+.app-shell .deposit-goal-option-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: rgba(21, 148, 99, .11);
+  color: var(--nexave-green);
+  font-weight: 800;
+}
+
+.app-shell .deposit-goal-option-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.app-shell .deposit-goal-option-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .8rem;
+}
+
+.app-shell .deposit-goal-option-copy small {
+  color: var(--nexave-muted);
+  font-size: .68rem;
+}
+
+.app-shell .back-btn {
+  min-height: 38px;
+  margin-bottom: 18px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+.app-shell .small-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: .68rem;
+  font-weight: 800;
+}
+
+.app-shell .goal-main {
+  width: 100%;
+  display: grid;
+  gap: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-shell .goal-main:hover .goal-name {
+  color: var(--nexave-green);
+}
+
+.app-shell .goal-card {
+  overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.app-shell .goal-card:hover {
+  border-color: rgba(21, 148, 99, .32);
+  box-shadow: 0 20px 38px -30px rgba(18, 24, 43, .6);
+  transform: translateY(-2px);
+}
+
+.app-shell .details-page,
+.app-shell .profile-page,
+.app-shell .activity-page,
+.app-shell .goals-page {
+  animation: page-enter .28s ease both;
+}
+
+.app-shell .toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 700;
+  max-width: min(360px, calc(100% - 32px));
+  padding: 13px 16px;
+  border: 1px solid rgba(21, 148, 99, .24);
+  border-radius: 12px;
+  background: var(--nexave-text);
+  color: var(--nexave-surface);
+  box-shadow: 0 18px 34px -20px rgba(18, 24, 43, .65);
+  font-size: .76rem;
+  line-height: 1.45;
+  animation: toast-enter .22s ease both;
+}
+
+.app-shell .empty-history,
+.app-shell .empty-state {
+  padding: 42px 22px;
+  border: 1px dashed var(--nexave-line);
+  border-radius: 14px;
+  color: var(--nexave-muted);
+  font-size: .8rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.app-shell .footer {
+  padding: 0 24px 28px;
+  color: var(--nexave-placeholder);
+  font-size: .7rem;
+  text-align: center;
+}
+
+.app-shell .profile-edit-page {
+  max-width: 680px;
+  margin: 10px auto 0;
+  animation: page-enter .28s ease both;
+}
+
+.app-shell .profile-edit-header {
+  margin: 22px 0 18px;
+}
+
+.app-shell .profile-edit-header h1 {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  letter-spacing: -.04em;
+}
+
+.app-shell .profile-edit-form {
+  padding: 24px;
+}
+
+.app-shell .profile-edit-avatar {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 22px;
+  border-radius: 50%;
+  background: var(--nexave-green);
+  color: #fff;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.app-shell .profile-edit-image-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.app-shell .profile-edit-avatar.profile-avatar-image,
+.app-shell .profile-avatar-image {
+  object-fit: contain;
+  display: block;
+  overflow: hidden;
+  background: transparent;
+}
+
+.app-shell .profile-image-picker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--nexave-line);
+  border-radius: 9px;
+  background: var(--nexave-surface-alt);
+  color: var(--nexave-text);
+  cursor: pointer;
+  font-size: .72rem;
+  font-weight: 800;
+}
+
+.app-shell .profile-image-picker:hover,
+.app-shell .profile-image-remove:hover {
+  border-color: var(--nexave-green);
+  color: var(--nexave-green);
+}
+
+.app-shell .profile-image-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.app-shell .profile-image-remove {
+  padding: 0;
+  background: transparent;
+  color: var(--nexave-muted);
+  cursor: pointer;
+  font-size: .7rem;
+}
+
+.app-shell .field-help {
+  color: var(--nexave-placeholder);
+  font-size: .68rem;
+  line-height: 1.4;
+}
+
+.app-shell .profile-edit-form input[readonly] {
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+.app-shell .profile-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.mobile-bottom-nav button {
+  min-width: 48px;
+  min-height: 50px;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px 3px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--nexave-muted);
+  cursor: pointer;
+  font-family: "DM Sans", sans-serif;
+  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+.mobile-bottom-nav button span {
+  display: block;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.mobile-bottom-nav button small {
+  font-size: .61rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mobile-bottom-nav button.active {
+  background: rgba(21, 148, 99, .1);
+  color: var(--nexave-green);
+}
+
+.mobile-bottom-nav button:hover {
+  color: var(--nexave-green);
+  transform: translateY(-1px);
+}
+
+.mobile-bottom-nav .nav-add-button {
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  flex: 0 0 48px;
+  align-self: center;
+  border-radius: 15px;
+  background: var(--nexave-green);
+  color: #fff;
+  box-shadow: 0 10px 20px -12px rgba(21, 148, 99, .8);
+}
+
+.mobile-bottom-nav .nav-add-button:hover {
+  background: var(--nexave-green-bright);
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .app-shell .profile-edit-page {
+    margin-top: 0;
+  }
+
+  .app-shell .profile-edit-form {
+    padding: 18px;
+  }
+
+  .app-shell .profile-edit-image-control {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .app-shell .profile-edit-actions {
+    flex-direction: column-reverse;
+  }
+
+  .app-shell .profile-edit-actions button {
+    width: 100%;
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    padding: 6px;
+  }
+}
+
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes toast-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 760px) {
+  .app-shell .investor-profile-entry {
+    grid-template-columns: auto 1fr;
+  }
+
+  .app-shell .investor-profile-entry > button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .app-shell .profile-identity {
+    align-items: flex-start;
+  }
+
+  .app-shell .profile-edit-btn {
+    align-self: center;
+  }
+
+  .app-shell .modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .app-shell .modal-actions button {
+    width: 100%;
+  }
+
+  .app-shell .toast {
+    right: 12px;
+    bottom: 86px;
+    left: 12px;
+    max-width: none;
+  }
+}
 
 .suitability-blockers { color: inherit; }
 

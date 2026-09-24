@@ -1,4 +1,5 @@
-import { supabase } from "../lib/supabase";
+import { ensureSupabaseClient } from "../lib/supabase";
+import { normalizeGoalRecord } from "../utils/financialIntelligence.js";
 
 function checkError(error) {
   if (error) {
@@ -7,6 +8,8 @@ function checkError(error) {
 }
 
 export async function getGoals() {
+  const supabase = ensureSupabaseClient();
+
   const { data, error } = await supabase
     .from("goals")
     .select("*")
@@ -16,11 +19,13 @@ export async function getGoals() {
 
   return {
     success: true,
-    goals: data || []
+    goals: (data || []).map(normalizeGoalRecord)
   };
 }
 
 export async function createGoal({ name, target, deadline }) {
+  const supabase = ensureSupabaseClient();
+
   const {
     data: { user },
     error: userError
@@ -47,11 +52,13 @@ export async function createGoal({ name, target, deadline }) {
 
   return {
     success: true,
-    goal: data
+    goal: normalizeGoalRecord(data)
   };
 }
 
 export async function updateGoal(id, { name, target, deadline }) {
+  const supabase = ensureSupabaseClient();
+
   const { data, error } = await supabase
     .from("goals")
     .update({
@@ -68,11 +75,13 @@ export async function updateGoal(id, { name, target, deadline }) {
 
   return {
     success: true,
-    goal: data
+    goal: normalizeGoalRecord(data)
   };
 }
 
 export async function removeGoal(id) {
+  const supabase = ensureSupabaseClient();
+
   const { error } = await supabase
     .from("goals")
     .delete()

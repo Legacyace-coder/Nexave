@@ -16,11 +16,22 @@ export function projectInvestment({
     Number(monthlyContribution || 0)
   );
 
-  const nominalRate = Number(annualReturn || 0) / 100;
-  const inflation = Number(inflationRate || 0) / 100;
+  const requestedAnnualReturn = Number(annualReturn);
+  const requestedInflationRate = Number(inflationRate);
+  const safeAnnualReturn = Number.isFinite(requestedAnnualReturn)
+    ? Math.max(-99.99, requestedAnnualReturn)
+    : 0;
+  const safeInflationRate = Number.isFinite(requestedInflationRate)
+    ? Math.max(-99.99, requestedInflationRate)
+    : 0;
+
+  const nominalRate = safeAnnualReturn / 100;
+  const inflation = safeInflationRate / 100;
+
+  const requestedYears = Number(years);
 
   const durationYears = clamp(
-    Number(years || 1),
+    Number.isFinite(requestedYears) ? requestedYears : 1,
     1,
     50
   );
@@ -63,8 +74,8 @@ export function projectInvestment({
     initialAmount: initial,
     monthlyContribution: contribution,
 
-    annualReturn: Number(annualReturn || 0),
-    inflationRate: Number(inflationRate || 0),
+    annualReturn: safeAnnualReturn,
+    inflationRate: safeInflationRate,
 
     years: durationYears,
     months,

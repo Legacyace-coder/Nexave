@@ -1,6 +1,9 @@
-import { supabase } from "../lib/supabase";
+import { ensureSupabaseClient } from "../lib/supabase";
+import { normalizeRecurringPlan } from "../utils/financialIntelligence.js";
 
 export async function getRecurringPlan(goalId) {
+  const supabase = ensureSupabaseClient();
+
   const { data, error } = await supabase
     .from("recurring_plans")
     .select("*")
@@ -16,7 +19,7 @@ export async function getRecurringPlan(goalId) {
 
   return {
     success: true,
-    plan: data || null
+    plan: normalizeRecurringPlan(data)
   };
 }
 
@@ -27,6 +30,8 @@ export async function createRecurringPlan({
   startDate,
   status = "active"
 }) {
+  const supabase = ensureSupabaseClient();
+
   const value = Number(amount);
 
   if (!goalId) {
@@ -78,11 +83,13 @@ export async function createRecurringPlan({
 
   return {
     success: true,
-    plan: data
+    plan: normalizeRecurringPlan(data)
   };
 }
 
 export async function toggleRecurringPlan(planId) {
+  const supabase = ensureSupabaseClient();
+
   if (!planId) {
     throw new Error("Recurring plan ID is required.");
   }
@@ -124,11 +131,13 @@ export async function toggleRecurringPlan(planId) {
 
   return {
     success: true,
-    plan: data
+    plan: normalizeRecurringPlan(data)
   };
 }
 
 export async function deleteRecurringPlan(planId) {
+  const supabase = ensureSupabaseClient();
+
   if (!planId) {
     throw new Error("Recurring plan ID is required.");
   }
