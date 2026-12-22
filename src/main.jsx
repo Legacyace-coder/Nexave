@@ -13,8 +13,7 @@ import {
 import { getGoals, createGoal, updateGoal, removeGoal } from "./api/goals";
 import {
   getTransactions as getApiTransactions,
-  createTransaction,
-  deleteTransaction
+  createTransaction
 } from "./api/transactions";
 import {
   totalSaved,
@@ -783,7 +782,7 @@ function App() {
     const goal = goals.find(g => g.id === id);
     if (!goal) return;
 
-    if (!confirm(`Delete "${goal.name}"? This will remove its deposit history.`)) {
+    if (!confirm(`Delete "${goal.name}"? Transaction history is retained and goals with transactions cannot be deleted.`)) {
       return;
     }
 

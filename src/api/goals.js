@@ -82,6 +82,19 @@ export async function updateGoal(id, { name, target, deadline }) {
 export async function removeGoal(id) {
   const supabase = ensureSupabaseClient();
 
+  const { count, error: historyError } = await supabase
+    .from("transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("goal_id", id);
+
+  checkError(historyError);
+
+  if (count > 0) {
+    throw new Error(
+      "This goal has transaction history and cannot be deleted. Your savings records are protected."
+    );
+  }
+
   const { error } = await supabase
     .from("goals")
     .delete()
