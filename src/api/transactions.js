@@ -71,17 +71,3 @@ export async function createTransaction({
   };
 }
 
-export async function deleteTransaction(id) {
-  const supabase = ensureSupabaseClient();
-
-  const { error } = await supabase
-    .from("transactions")
-    .delete()
-    .eq("id", id);
-
-  checkError(error);
-
-  return {
-    success: true
-  };
-}
